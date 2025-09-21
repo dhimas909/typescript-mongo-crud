@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CRUD Sederhana</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    input, button { margin: 5px; padding: 5px; }
+    table { border-collapse: collapse; margin-top: 20px; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    th { background: #f2f2f2; }
+  </style>
+</head>
+<body>
+  <h1>CRUD Sederhana (TypeScript + MongoDB)</h1>
+
+  <h3>Tambah Item</h3>
+  <input type="text" id="name" placeholder="Nama">
+  <input type="number" id="price" placeholder="Harga">
+  <button onclick="addItem()">Tambah</button>
+
+  <h3>Daftar Item</h3>
+  <table>
+    <thead>
+      <tr><th>Nama</th><th>Harga</th><th>Aksi</th></tr>
+    </thead>
+    <tbody id="items"></tbody>
+  </table>
+
+  <script>
+    const API_URL = "/items";
+
+    async function fetchItems() {
+      const res = await fetch(API_URL);
+      const data = await res.json();
+      const tbody = document.getElementById("items");
+      tbody.innerHTML = "";
+
+      data.forEach(item => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><span id="name-${item._id}">${item.name}</span>
+              <input id="edit-name-${item._id}" value="${item.name}" style="display:none"></td>
+          <td><span id="price-${item._id}">${item.price}</span>
+              <input type="number" id="edit-price-${item._id}" value="${item.price}" style="display:none"></td>
+          <td>
+            <button id="edit-btn-${item._id}" onclick="enableEdit('${item._id}')">Edit</button>
+            <button id="save-btn-${item._id}" onclick="saveEdit('${item._id}')" style="display:none">Simpan</button>
+            <button onclick="deleteItem('${item._id}')">Hapus</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function addItem() {
+      const name = document.getElementById("name").value;
+      const price = document.getElementById("price").value;
+      await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, price: Number(price) })
+      });
+      document.getElementById("name").value = "";
+      document.getElementById("price").value = "";
+      fetchItems();
+    }
+
+    function enableEdit(id) {
+      document.getElementById(`name-${id}`).style.display = "none";
+      document.getElementById(`price-${id}`).style.display = "none";
+      document.getElementById(`edit-name-${id}`).style.display = "inline";
+      document.getElementById(`edit-price-${id}`).style.display = "inline";
+
+      document.getElementById(`edit-btn-${id}`).style.display = "none";
+      document.getElementById(`save-btn-${id}`).style.display = "inline";
+    }
+
+    async function saveEdit(id) {
+      const name = document.getElementById(`edit-name-${id}`).value;
+      const price = Number(document.getElementById(`edit-price-${id}`).value);
+
+      await fetch(`${API_URL}/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, price })
+      });
+
+      fetchItems();
+    }
+
+    async function deleteItem(id) {
+      await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+      fetchItems();
+    }
+
+    // load awal
+    fetchItems();
+  </script>
+</body>
+</html>
