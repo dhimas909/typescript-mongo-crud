@@ -5,7 +5,7 @@
   <title>CRUD Sederhana</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 20px; }
-    input, button { margin: 5px; padding: 5px; }
+    input, button, select { margin: 5px; padding: 5px; }
     table { border-collapse: collapse; margin-top: 20px; width: 100%; }
     th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
     th { background: #f2f2f2; }
@@ -14,38 +14,100 @@
 <body>
   <h1>CRUD Sederhana (TypeScript + MongoDB)</h1>
 
+  <!-- Tambah & daftar kategori -->
+  <h3>Tambah Kategori</h3>
+  <input type="text" id="kategoriName" placeholder="Nama Kategori">
+  <button onclick="addKategori()">Tambah Kategori</button>
+
+  <h3>Daftar Kategori</h3>
+  <table>
+    <thead>
+      <tr><th>Nama Kategori</th><th>Aksi</th></tr>
+    </thead>
+    <tbody id="kategoriTableBody"></tbody>
+  </table>
+
+  <!-- Tambah & daftar item -->
   <h3>Tambah Item</h3>
-  <input type="text" id="name" placeholder="Nama">
-  <input type="number" id="price" placeholder="Harga">
-  <button onclick="addItem()">Tambah</button>
+  <input type="text" id="itemName" placeholder="Nama Item">
+  <input type="number" id="itemPrice" placeholder="Harga">
+  <select id="itemKategori"></select>
+  <button id="addItemBtn" onclick="saveItem()">Tambah Item</button>
 
   <h3>Daftar Item</h3>
   <table>
     <thead>
-      <tr><th>Nama</th><th>Harga</th><th>Aksi</th></tr>
+      <tr><th>Nama</th><th>Harga</th><th>Kategori</th><th>Aksi</th></tr>
     </thead>
-    <tbody id="items"></tbody>
+    <tbody id="itemTableBody"></tbody>
   </table>
 
   <script>
-    const API_URL = "/items";
+    // ---------------- API ----------------
+    const KATEGORI_API = "/kategori";
+    const ITEM_API = "/items";
 
-    async function fetchItems() {
-      const res = await fetch(API_URL);
-      const data = await res.json();
-      const tbody = document.getElementById("items");
+    // ---------------- KATEGORI ----------------
+    async function loadKategori() {
+      const res = await fetch(KATEGORI_API);
+      const kategori = await res.json();
+
+      const tbody = document.getElementById("kategoriTableBody");
+      const select = document.getElementById("itemKategori");
       tbody.innerHTML = "";
+      select.innerHTML = '<option value="">Pilih Kategori</option>';
 
-      data.forEach(item => {
+      kategori.forEach(kat => {
+        // tabel kategori
         const tr = document.createElement("tr");
         tr.innerHTML = `
-          <td><span id="name-${item._id}">${item.name}</span>
-              <input id="edit-name-${item._id}" value="${item.name}" style="display:none"></td>
-          <td><span id="price-${item._id}">${item.price}</span>
-              <input type="number" id="edit-price-${item._id}" value="${item.price}" style="display:none"></td>
+          <td>${kat.name}</td>
+          <td><button onclick="deleteKategori('${kat._id}')">Hapus</button></td>
+        `;
+        tbody.appendChild(tr);
+
+        // dropdown kategori
+        const option = document.createElement("option");
+        option.value = kat._id;
+        option.textContent = kat.name;
+        select.appendChild(option);
+      });
+    }
+
+    async function addKategori() {
+      const name = document.getElementById("kategoriName").value;
+      await fetch(KATEGORI_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name })
+      });
+      document.getElementById("kategoriName").value = "";
+      loadKategori();
+    }
+
+    async function deleteKategori(id) {
+      await fetch(`${KATEGORI_API}/${id}`, { method: "DELETE" });
+      loadKategori();
+    }
+
+    // ---------------- ITEM ----------------
+    let editItemId = null;
+
+    async function loadItems() {
+      const res = await fetch(ITEM_API);
+      const items = await res.json();
+
+      const tbody = document.getElementById("itemTableBody");
+      tbody.innerHTML = "";
+
+      items.forEach(item => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${item.name || "-"}</td>
+          <td>${item.price || "-"}</td>
+          <td>${item.kategori ? item.kategori.name : "-"}</td>
           <td>
-            <button id="edit-btn-${item._id}" onclick="enableEdit('${item._id}')">Edit</button>
-            <button id="save-btn-${item._id}" onclick="saveEdit('${item._id}')" style="display:none">Simpan</button>
+            <button onclick="startEditItem('${item._id}', '${item.name}', ${item.price}, '${item.kategori ? item.kategori._id : ""}')">Edit</button>
             <button onclick="deleteItem('${item._id}')">Hapus</button>
           </td>
         `;
@@ -53,49 +115,55 @@
       });
     }
 
-    async function addItem() {
-      const name = document.getElementById("name").value;
-      const price = document.getElementById("price").value;
-      await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, price: Number(price) })
-      });
-      document.getElementById("name").value = "";
-      document.getElementById("price").value = "";
-      fetchItems();
-    }
+    async function saveItem() {
+      const name = document.getElementById("itemName").value;
+      const price = Number(document.getElementById("itemPrice").value);
+      const kategori = document.getElementById("itemKategori").value;
 
-    function enableEdit(id) {
-      document.getElementById(`name-${id}`).style.display = "none";
-      document.getElementById(`price-${id}`).style.display = "none";
-      document.getElementById(`edit-name-${id}`).style.display = "inline";
-      document.getElementById(`edit-price-${id}`).style.display = "inline";
+      if (!editItemId) {
+        // tambah
+        await fetch(ITEM_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, price, kategori })
+        });
+      } else {
+        // update
+        await fetch(`${ITEM_API}/${editItemId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, price, kategori })
+        });
+      }
 
-      document.getElementById(`edit-btn-${id}`).style.display = "none";
-      document.getElementById(`save-btn-${id}`).style.display = "inline";
-    }
-
-    async function saveEdit(id) {
-      const name = document.getElementById(`edit-name-${id}`).value;
-      const price = Number(document.getElementById(`edit-price-${id}`).value);
-
-      await fetch(`${API_URL}/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, price })
-      });
-
-      fetchItems();
+      resetItemForm();
+      loadItems();
     }
 
     async function deleteItem(id) {
-      await fetch(`${API_URL}/${id}`, { method: "DELETE" });
-      fetchItems();
+      await fetch(`${ITEM_API}/${id}`, { method: "DELETE" });
+      loadItems();
     }
 
-    // load awal
-    fetchItems();
+    function startEditItem(id, name, price, kategoriId) {
+      editItemId = id;
+      document.getElementById("itemName").value = name;
+      document.getElementById("itemPrice").value = price;
+      document.getElementById("itemKategori").value = kategoriId;
+      document.getElementById("addItemBtn").textContent = "Update Item";
+    }
+
+    function resetItemForm() {
+      editItemId = null;
+      document.getElementById("itemName").value = "";
+      document.getElementById("itemPrice").value = "";
+      document.getElementById("itemKategori").value = "";
+      document.getElementById("addItemBtn").textContent = "Tambah Item";
+    }
+
+    // ---------------- INIT ----------------
+    loadKategori();
+    loadItems();
   </script>
 </body>
 </html>

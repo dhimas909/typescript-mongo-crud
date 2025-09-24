@@ -1,11 +1,13 @@
-import { Request, Response } from "express";
+import { Request, Response } from "express"; 
 import Item from "../models/Item";
 
+// Ambil semua item
 export const getItems = async (req: Request, res: Response) => {
-  const items = await Item.find();
+  const items = await Item.find().populate("kategori");
   res.json(items);
 };
 
+// Tambah item baru
 export const createItem = async (req: Request, res: Response) => {
   try {
     const item = new Item(req.body);
@@ -16,6 +18,7 @@ export const createItem = async (req: Request, res: Response) => {
   }
 };
 
+// Update item by ID
 export const updateItem = async (req: Request, res: Response) => {
   try {
     const item = await Item.findByIdAndUpdate(req.params.id, req.body, { new: true });
@@ -25,6 +28,7 @@ export const updateItem = async (req: Request, res: Response) => {
   }
 };
 
+// Hapus item by ID
 export const deleteItem = async (req: Request, res: Response) => {
   try {
     await Item.findByIdAndDelete(req.params.id);
